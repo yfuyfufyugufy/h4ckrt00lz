@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<title>h4ckrt00lz - Install firmware</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;min-height:100%;background:#000;color:#fff;font:16px/1.5 "Share Tech Mono","DejaVu Sans Mono",Menlo,monospace}
+main{max-width:640px;margin:0 auto;padding:7vh 20px 60px}
+h1{font:900 clamp(30px,7vw,52px)/1 Orbitron,monospace;letter-spacing:.14em;text-align:center;margin:0 0 6px;text-shadow:0 0 6px rgba(255,255,255,.7),0 0 22px rgba(255,255,255,.35)}
+.sub{text-align:center;color:#888;margin:0 0 40px;letter-spacing:.1em}
+.btn{display:inline-block;font:700 15px Orbitron,monospace;letter-spacing:.22em;color:#fff;background:transparent;border:2px solid #fff;padding:.9em 2em;cursor:pointer;transition:background .2s,color .2s,box-shadow .2s}
+.btn:hover:not(:disabled){background:#fff;color:#000;box-shadow:0 0 24px rgba(255,255,255,.6)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.center{text-align:center}
+.step{border:1px solid #333;padding:22px;margin:0 0 18px;display:none;animation:in .4s ease}
+.step.on{display:block}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.step h2{font:500 13px Orbitron,monospace;letter-spacing:.25em;color:#888;margin:0 0 14px}
+.opts{display:grid;gap:10px}
+.opt{display:flex;gap:14px;align-items:center;border:1px solid #444;padding:14px 16px;cursor:pointer;transition:border-color .2s,background .2s}
+.opt:hover{border-color:#aaa}
+.opt.sel{border-color:#fff;background:#111}
+.opt .dot{width:14px;height:14px;border:2px solid #777;border-radius:50%;flex:none}
+.opt.sel .dot{border-color:#fff;background:#fff;box-shadow:0 0 8px #fff}
+.opt b{font-weight:400;color:#fff}.opt small{display:block;color:#888}
+.wire{margin:14px 0 0;border-left:2px solid #444;padding:4px 0 4px 14px;color:#bbb}
+.wire span{color:#fff}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.bar{height:10px;border:1px solid #555;margin:16px 0 8px}
+.bar i{display:block;height:100%;width:0;background:#fff;box-shadow:0 0 10px #fff;transition:width .15s}
+.log{color:#aaa;min-height:1.5em;white-space:pre-wrap}
+.err{color:#ff6b6b}.ok{color:#7dff9b}
+details{color:#888;margin-top:14px}summary{cursor:pointer}
+input[type=file]{color:#aaa}
+</style></head><body><main>
+<h1>h4ckrt00lz</h1>
+<p class="sub">OLED FIRMWARE INSTALLER</p>
+
+<div class="center" id="start"><button class="btn" id="go">INSTALL FIRMWARE</button>
+<p class="log err" id="nosupport" hidden>This installer needs Chrome or Edge on a computer (it uses WebUSB).</p></div>
+
+<section class="step" id="s1"><h2>01 / BOARD</h2>
+<div class="opts" data-group="board">
+  <div class="opt sel" data-v="r4minima"><span class="dot"></span><div><b>Arduino UNO R4 Minima</b><small>Renesas RA4M1, USB-C</small></div></div>
+</div></section>
+
+<section class="step" id="s2"><h2>02 / OLED</h2>
+<div class="opts" data-group="oled">
+  <div class="opt" data-v="sh1106"><span class="dot"></span><div><b>1.3" SH1106</b><small>128x64, I2C (4 pins)</small></div></div>
+  <div class="opt" data-v="ssd1306"><span class="dot"></span><div><b>0.96" SSD1306</b><small>128x64, I2C (4 pins)</small></div></div>
+</div>
+<div class="wire">Wire the OLED to the Arduino:<br>
+<span>VCC</span> &rarr; 5V &nbsp; <span>GND</span> &rarr; GND &nbsp; <span>SDA</span> &rarr; SDA (A4) &nbsp; <span>SCL</span> &rarr; SCL (A5)</div>
+</section>
+
+<section class="step" id="s3"><h2>03 / PLUG IN</h2>
+<p>Plug your Arduino UNO R4 Minima into this computer with a USB-C cable, then press <b>CONNECT</b> and pick it from the list.</p>
+<div class="row"><button class="btn" id="connect">CONNECT</button><button class="btn" id="again" hidden>CONTINUE</button></div>
+<div class="bar"><i id="bar"></i></div>
+<div class="log" id="log"></div>
+<details><summary>Not showing up / stuck?</summary>
+<p>Double-press the <b>RESET</b> button on the board quickly. The orange LED starts pulsing, which means it's in install mode. Then press CONNECT again.</p>
+<p>Windows: if the board shows up but connecting fails, install the Arduino IDE once (it installs the USB driver), then try again.<br>
+Linux: you may need Arduino's udev rules so the browser can access the board.</p>
+<p>Flashing a .bin you built yourself: <input type="file" id="file" accept=".bin"></p>
+</details>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const VID=0x2341,PID_APP=0x0069,PID_BOOT=0x0369;
+const pick={board:'r4minima',oled:null};let customBin=null;
+
+$('go').onclick=()=>{
+  if(!navigator.usb){$('nosupport').hidden=false;return;}
+  $('start').style.display='none';$('s1').classList.add('on');$('s2').classList.add('on');
+};
+document.querySelectorAll('.opts').forEach(g=>g.addEventListener('click',e=>{
+  const o=e.target.closest('.opt');if(!o)return;
+  g.querySelectorAll('.opt').forEach(x=>x.classList.toggle('sel',x===o));
+  pick[g.dataset.group]=o.dataset.v;
+  if(pick.oled)$('s3').classList.add('on');
+}));
+$('file').onchange=e=>{customBin=e.target.files[0]||null;if(customBin)log(`Will flash ${customBin.name}`);};
+
+function log(m,cls=''){const l=$('log');l.className='log '+cls;l.textContent=m;}
+function progress(f){$('bar').style.width=(f*100).toFixed(1)+'%';}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+async function loadFirmware(){
+  if(customBin)return new Uint8Array(await customBin.arrayBuffer());
+  const url=`firmware/h4ckrt00lz-${pick.board}-${pick.oled}.bin`;
+  const r=await fetch(url,{cache:'no-store'}).catch(()=>null);
+  if(!r||!r.ok)throw new Error(`Couldn't download the firmware (${url}). If you opened this file locally, pick a .bin under "Not showing up / stuck?".`);
+  return new Uint8Array(await r.arrayBuffer());
+}
+
+/* ---------- minimal USB DFU 1.1 ---------- */
+const DFU={DETACH:0,DNLOAD:1,GETSTATUS:3,CLRSTATUS:4,GETSTATE:5,ABORT:6};
+async function dfuInfo(dev){
+  // find the DFU interface + its functional descriptor (transfer size, attributes)
+  let iface=null;
+  for(const i of dev.configuration.interfaces)for(const a of i.alternates)
+    if(a.interfaceClass===0xFE&&a.interfaceSubclass===0x01&&!iface)iface={num:i.interfaceNumber,alt:a.alternateSetting,proto:a.interfaceProtocol};
+  if(!iface)return null;
+  let xfer=64,attrs=0;
+  try{
+    const head=await dev.controlTransferIn({requestType:'standard',recipient:'device',request:6,value:0x0200,index:0},9);
+    const total=head.data.getUint16(2,true);
+    const full=await dev.controlTransferIn({requestType:'standard',recipient:'device',request:6,value:0x0200,index:0},total);
+    const d=new Uint8Array(full.data.buffer);
+    for(let p=0;p<d.length&&d[p];p+=d[p])if(d[p+1]===0x21&&d[p]>=7){attrs=d[p+2];xfer=d[p+5]|(d[p+6]<<8);break;}
+  }catch(e){}
+  return {...iface,xfer:Math.max(64,xfer),attrs};
+}
+const ctrlOut=(dev,i,req,val,data)=>dev.controlTransferOut({requestType:'class',recipient:'interface',request:req,value:val,index:i},data);
+async function getStatus(dev,i){
+  const r=await dev.controlTransferIn({requestType:'class',recipient:'interface',request:DFU.GETSTATUS,value:0,index:i},6);
+  const d=r.data;return {status:d.getUint8(0),poll:d.getUint8(1)|(d.getUint8(2)<<8)|(d.getUint8(3)<<16),state:d.getUint8(4)};
+}
+async function waitIdle(dev,i,want){
+  for(;;){const s=await getStatus(dev,i);
+    if(s.status!==0)throw new Error(`Board reported DFU error ${s.status} (state ${s.state})`);
+    if(want.includes(s.state))return s;
+    await sleep(Math.max(s.poll,5));}
+}
+async function openDev(dev){
+  await dev.open();
+  if(!dev.configuration)await dev.selectConfiguration(1);
+}
+async function flash(dev,fw){
+  const info=await dfuInfo(dev);if(!info)throw new Error('No install interface found on the board.');
+  await dev.claimInterface(info.num);
+  await dev.selectAlternateInterface(info.num,info.alt);
+  const i=info.num;
+  let s=await getStatus(dev,i).catch(()=>null);
+  if(s&&s.state===10)await ctrlOut(dev,i,DFU.CLRSTATUS,0);
+  else if(s&&s.state!==2)await ctrlOut(dev,i,DFU.ABORT,0);
+  log(`Installing firmware (${(fw.length/1024).toFixed(1)} KB)... don't unplug`);
+  let block=0;
+  for(let off=0;off<fw.length;off+=info.xfer,block++){
+    await ctrlOut(dev,i,DFU.DNLOAD,block,fw.slice(off,off+info.xfer));
+    await waitIdle(dev,i,[5]);
+    progress(Math.min(1,(off+info.xfer)/fw.length));
+  }
+  await ctrlOut(dev,i,DFU.DNLOAD,block,new Uint8Array(0));
+  try{await waitIdle(dev,i,[2,7,8]);}catch(e){/* board resets during manifest: fine */}
+  try{await dev.reset();}catch(e){}
+  try{await dev.close();}catch(e){}
+}
+async function detach(dev){
+  const info=await dfuInfo(dev);if(!info)throw new Error('no-runtime');
+  await dev.claimInterface(info.num);
+  try{await ctrlOut(dev,info.num,DFU.DETACH,1000);}catch(e){}
+  if(!(info.attrs&0x08)){try{await dev.reset();}catch(e){}}
+  try{await dev.close();}catch(e){}
+}
+
+let fw=null;
+async function connect(){
+  $('connect').disabled=true;$('again').hidden=true;progress(0);
+  try{
+    if(!fw){log('Downloading firmware...');fw=await loadFirmware();}
+    log('Pick your Arduino from the list...');
+    const dev=await navigator.usb.requestDevice({filters:[{vendorId:VID,productId:PID_BOOT},{vendorId:VID,productId:PID_APP}]});
+    await openDev(dev);
+    if(dev.productId===PID_APP){
+      log('Switching the board into install mode...');
+      try{await detach(dev);}catch(e){
+        throw new Error('Couldn\'t switch the board automatically. Double-press RESET on the board (LED pulses), then press CONNECT.');}
+      await sleep(1500);
+      // already allowed? (some browsers keep permission for the bootloader)
+      const boot=(await navigator.usb.getDevices()).find(d=>d.vendorId===VID&&d.productId===PID_BOOT);
+      if(boot){await openDev(boot);await flash(boot,fw);return done();}
+      log('Board is in install mode. Press CONTINUE and pick it again (it may have a new name).');
+      $('again').hidden=false;return;
+    }
+    await flash(dev,fw);done();
+  }catch(e){
+    if(e.name==='NotFoundError')log('No board picked. Check the cable is plugged in, then press CONNECT.','err');
+    else log(e.message||String(e),'err');
+  }finally{$('connect').disabled=false;}
+}
+function done(){progress(1);log('Done! Your OLED should now be playing the h4ckrt00lz animation.','ok');}
+$('connect').onclick=connect;$('again').onclick=connect;
+</script></body></html>
