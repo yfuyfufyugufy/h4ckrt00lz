@@ -74,8 +74,8 @@ function frame(t){
 addEventListener('resize',build);
 addEventListener('keydown',e=>{if(e.key=='ArrowUp')sy+=.05;else if(e.key=='ArrowDown')sy=Math.max(.3,sy-.05);else return;build();});
 build();requestAnimationFrame(frame);
-// Continue button: appears after one full spin. Set NEXT_URL to where it should go.
-const NEXT_URL='';const go=document.getElementById('go');
-setTimeout(()=>go.classList.add('show'),TURN);
+// Continue button: appears once the screen has gone black, and opens the firmware installer.
+const NEXT_URL='install.html';const go=document.getElementById('go');
+setTimeout(()=>go.classList.add('show'),TURN*90/360+300);
 go.onclick=()=>{document.body.classList.add('out');setTimeout(()=>{if(NEXT_URL)location.href=NEXT_URL;},800);};
 </script></body></html>
