@@ -36,7 +36,7 @@ jobs:
 
       - name: Compile (SSD1306 0.96")
         run: |
-          arduino-cli compile --fqbn arduino:renesas_uno:minima \
+          arduino-cli compile --clean --fqbn arduino:renesas_uno:minima \
             --build-property "compiler.cpp.extra_flags=-DOLED_SSD1306" \
             --output-dir build/ssd1306 firmware/h4ckrt00lz_oled
 
@@ -47,6 +47,7 @@ jobs:
           cp build/sh1106/h4ckrt00lz_oled.ino.bin  site/firmware/h4ckrt00lz-r4minima-sh1106.bin
           cp build/ssd1306/h4ckrt00lz_oled.ino.bin site/firmware/h4ckrt00lz-r4minima-ssd1306.bin
           ls -la site site/firmware
+          if cmp -s site/firmware/*sh1106.bin site/firmware/*ssd1306.bin; then echo "OLED variants are identical"; exit 1; fi
 
       - uses: actions/upload-artifact@v4
         with:
